@@ -1,0 +1,25 @@
+# LAST NOTICE シリーズ動画生成 - 依存パッケージ
+
+# コア動画処理
+moviepy>=1.0.3
+numpy>=2.0.0
+Pillow>=10.0.0
+
+# 音声処理（moviepyの依存だが明示）
+# proglog, decorator, tqdm は moviepy に含まれる
+
+# 設定・ユーティリティ
+pyyaml>=6.0.1
+tqdm>=4.66.1
+
+# 開発・デバッグ用
+ipython>=8.14.0
+matplotlib>=3.7.2  # プレビュー用
+
+# オプション: 高速エンコード用（システムに ffmpeg が必要）
+# pip install imageio-ffmpeg
+# またはシステムパッケージ: apt-get install ffmpeg
+
+# フォント（以下を手動配置必要）
+# assets/fonts/NotoSansJP-Black.ttf
+# assets/fonts/JetBrainsMono-Regular.ttf
