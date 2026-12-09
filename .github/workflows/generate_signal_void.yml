@@ -2,6 +2,11 @@ name: Generate SIGNAL:VOID Series
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/**'
+      - '.github/workflows/generate_signal_void.yml'
     inputs:
       preview:
         description: 'Generate preview quality (faster, lower resolution)'
