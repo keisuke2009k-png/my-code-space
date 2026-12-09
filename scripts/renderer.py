@@ -214,7 +214,19 @@ class AssetManager:
     def get_sfx(self, sfx_key: str) -> Optional[AudioClip]:
         """効果音取得"""
         if sfx_key == "sfx_silence" or not sfx_key:
-            return AudioClip(lambda t: np.zeros((int(t * AUDIO.sample_rate), 2)), duration=0.1, fps=AUDIO.sample_rate)
+            sr = AUDIO.sample_rate
+            def make_silence(t):
+                # t may be scalar or array - use numpy operations that broadcast
+                t_arr = np.asarray(t)
+                n = (t_arr * sr).astype(int)
+                # For scalar input, return single frame array; for array, return array of frames
+                if n.ndim == 0:
+                    n_scalar = int(n)
+                    return np.zeros((max(0, n_scalar), 2), dtype=np.float32)
+                else:
+                    # Return array of shape (len(t), 2) - one frame per time point
+                    return np.zeros((n.size, 2), dtype=np.float32)
+            return AudioClip(make_silence, duration=0.1, fps=sr)
 
         sfx_path = self.assets_dir / "sfx" / f"{sfx_key}.wav"
         if sfx_path.exists():
@@ -524,8 +536,14 @@ class CutRenderer:
         # 1. 背景
         bg = self.assets.get_background(spec.visual, spec.duration)
 
-        # 2. キャラクター
-        char = self.assets.get_character(spec.char, spec.char, spec.duration) if spec.char != "none" else None
+        # 2. キャラクター（combined string "char_state" を分割）
+        char = None
+        if spec.char != "none":
+            if '_' in spec.char:
+                char_key, state = spec.char.split('_', 1)
+            else:
+                char_key, state = spec.char, 'idle'
+            char = self.assets.get_character(char_key, state, spec.duration)
 
         # 3. UI要素（visualキーがUIテンプレートの場合）
         ui = None
@@ -554,15 +572,16 @@ class CutRenderer:
         final = CompositeVideoClip([base, teletext], size=(VIDEO_WIDTH, VIDEO_HEIGHT))
         final = final.with_duration(spec.duration)
 
-        # 8. 音声
-        sfx = self.assets.get_sfx(spec.sfx)
-        if sfx:
-            sfx = sfx.with_duration(min(spec.duration, sfx.duration))
-            vol = AUDIO.VOLUME.get(spec.sfx, 0)
-            sfx = sfx.with_effects([afx.MultiplyVolume(10**(vol/20))])
-            sfx = sfx.with_effects([afx.AudioFadeIn(AUDIO.FADE_IN_MS/1000)])
-            sfx = sfx.with_effects([afx.AudioFadeOut(AUDIO.FADE_OUT_MS/1000)])
-            final = final.with_audio(sfx)
+        # 8. 音声（DEBUG.skip_audio でスキップ可能）
+        if not DEBUG.get("skip_audio", False):
+            sfx = self.assets.get_sfx(spec.sfx)
+            if sfx:
+                sfx = sfx.with_duration(min(spec.duration, sfx.duration))
+                vol = AUDIO.VOLUME.get(spec.sfx, 0)
+                sfx = sfx.with_effects([afx.MultiplyVolume(10**(vol/20))])
+                sfx = sfx.with_effects([afx.AudioFadeIn(AUDIO.FADE_IN_MS/1000)])
+                sfx = sfx.with_effects([afx.AudioFadeOut(AUDIO.FADE_OUT_MS/1000)])
+                final = final.with_audio(sfx)
 
         return final
 

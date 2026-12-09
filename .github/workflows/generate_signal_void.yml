@@ -1,0 +1,79 @@
+name: Generate SIGNAL:VOID Series
+
+on:
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: 'Generate preview quality (faster, lower resolution)'
+        type: boolean
+        default: true
+      episodes:
+        description: 'Comma-separated episode numbers (1-10), or "all"'
+        type: string
+        default: 'all'
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg libsm6 libxext6 libfontconfig1 libxrender1 libglib2.0-0
+
+      - name: Install Python dependencies
+        run: |
+          cd scripts
+          pip install --upgrade pip
+          pip install moviepy pillow numpy
+
+      - name: Generate placeholder assets
+        run: |
+          cd scripts
+          python generate_signal_void_assets.py
+
+      - name: Generate SIGNAL:VOID series
+        env:
+          PREVIEW: ${{ inputs.preview }}
+          EPISODES: ${{ inputs.episodes }}
+        run: |
+          cd scripts
+          if [ "${{ inputs.episodes }}" = "all" ]; then
+            python generate_video.py --signal-void ${PREVIEW:+--preview}
+          else
+            for ep in $(echo "${{ inputs.episodes }}" | tr ',' ' '); do
+              python generate_video.py --signal-void-ep $ep ${PREVIEW:+--preview}
+            done
+          fi
+
+      - name: Upload generated videos
+        uses: actions/upload-artifact@v4
+        with:
+          name: signal-void-videos
+          path: scripts/output/**/*.mp4
+          retention-days: 30
+
+      - name: Upload metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: signal-void-metadata
+          path: scripts/output/**/*_meta.json
+          retention-days: 30
+
+      - name: List outputs
+        run: |
+          find scripts/output -name "*.mp4" -o -name "*_meta.json" | head -20
+          echo "Total videos: $(find scripts/output -name "*.mp4" | wc -l)"

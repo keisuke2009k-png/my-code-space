@@ -183,18 +183,27 @@ class VideoComposer:
         self.output_dir.mkdir(parents=True, exist_ok=True)
 
         print(f"[Composer] Writing to {output_path}")
-        video.write_videofile(
-            str(output_path),
-            fps=FPS,
-            codec=OUTPUT_CONFIG["codec"],
-            preset=OUTPUT_CONFIG["preset"],
-            bitrate=OUTPUT_CONFIG.get("bitrate", "5000k") if not preview else OUTPUT_CONFIG.get("preview_bitrate", "1000k"),
-            pixel_format=OUTPUT_CONFIG["pix_fmt"],
-            audio_codec=OUTPUT_CONFIG["audio_codec"],
-            audio_bitrate=OUTPUT_CONFIG["audio_bitrate"],
-            threads=OUTPUT_CONFIG["threads"],
-            logger="bar" if not DEBUG.get("render_preview_only") else None
-        )
+
+        # Handle skip_audio for resource-constrained environments
+        skip_audio = DEBUG.get("skip_audio", False) or preview
+        write_kwargs = {
+            "fps": FPS,
+            "codec": OUTPUT_CONFIG["codec"],
+            "preset": OUTPUT_CONFIG["preset"],
+            "bitrate": OUTPUT_CONFIG.get("bitrate", "5000k") if not preview else OUTPUT_CONFIG.get("preview_bitrate", "1000k"),
+            "pixel_format": OUTPUT_CONFIG["pix_fmt"],
+            "threads": OUTPUT_CONFIG["threads"],
+            "logger": "bar" if not DEBUG.get("render_preview_only") else None
+        }
+        if not skip_audio:
+            write_kwargs["audio_codec"] = OUTPUT_CONFIG["audio_codec"]
+            write_kwargs["audio_bitrate"] = OUTPUT_CONFIG["audio_bitrate"]
+        else:
+            # Remove audio track if present
+            if video.audio:
+                video = video.without_audio()
+
+        video.write_videofile(str(output_path), **write_kwargs)
 
         # 6. メタデータJSON出力
         meta = EpisodeMetadata(
