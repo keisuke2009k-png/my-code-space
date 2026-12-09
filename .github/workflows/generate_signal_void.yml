@@ -52,14 +52,14 @@ jobs:
 
       - name: Generate SIGNAL:VOID series
         env:
-          PREVIEW: ${{ inputs.preview }}
-          EPISODES: ${{ inputs.episodes }}
+          PREVIEW: ${{ github.event.inputs.preview || 'true' }}
+          EPISODES: ${{ github.event.inputs.episodes || 'all' }}
         run: |
           cd scripts
-          if [ "${{ inputs.episodes }}" = "all" ]; then
+          if [ "$EPISODES" = "all" ]; then
             python generate_video.py --signal-void ${PREVIEW:+--preview}
           else
-            for ep in $(echo "${{ inputs.episodes }}" | tr ',' ' '); do
+            for ep in $(echo "$EPISODES" | tr ',' ' '); do
               python generate_video.py --signal-void-ep $ep ${PREVIEW:+--preview}
             done
           fi
